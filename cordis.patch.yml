@@ -1,0 +1,4 @@
+- insert:
+    - id: tray-meter
+      name: dsh-tray-meter
+      config: {}
