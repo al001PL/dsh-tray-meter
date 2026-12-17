@@ -392,6 +392,7 @@ export function apply(ctx) {
       }
       try {
         try { fs.rmSync(stopFile, { force: true }) } catch {}
+        try { fs.rmSync(path.join(stateDir, 'show.request'), { force: true }) } catch {}
         // Windows blocks or mis-resolves some launches directly from a non-ASCII
         // workspace path (E:\工作). Run a content-addressed copy under DSH_HOME,
         // whose path is ASCII on supported Windows profiles.

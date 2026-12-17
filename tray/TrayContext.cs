@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -29,6 +31,7 @@ namespace DshTrayMeter
         private readonly JavaScriptSerializer serializer = new JavaScriptSerializer();
         private readonly string hiddenFlagPath;
         private readonly string positionPath;
+        private readonly string showRequestPath;
 
         private NotifyIcon notify;
         private Icon ownedIcon;
@@ -58,6 +61,7 @@ namespace DshTrayMeter
             this.parentPid = parentPid;
             this.hiddenFlagPath = Path.Combine(stateDir, "strip.hidden");
             this.positionPath = Path.Combine(stateDir, "strip-position.txt");
+            this.showRequestPath = Path.Combine(stateDir, "show.request");
             serializer.MaxJsonLength = 2 * 1024 * 1024;
 
             BuildMenu();
@@ -82,6 +86,7 @@ namespace DshTrayMeter
             }
             UpdateStripMenuText();
             UpdateTray();
+            EnsureShortcuts();
         }
 
         internal string StateDir { get { return stateDir; } }
@@ -148,22 +153,91 @@ namespace DshTrayMeter
                 {
                     strip.Hide();
                     File.WriteAllText(hiddenFlagPath, "1");
+                    UpdateStripMenuText();
+                    if (notify != null)
+                    {
+                        try
+                        {
+                            notify.ShowBalloonTip(5000, "DSH 余额与消耗",
+                                "任务栏条已收起。想重新打开，双击桌面的「DSH 余额与消耗」快捷方式即可。",
+                                ToolTipIcon.Info);
+                        }
+                        catch { }
+                    }
                 }
                 else
                 {
-                    EnsureStrip();
-                    if (File.Exists(hiddenFlagPath)) File.Delete(hiddenFlagPath);
-                    if (strip != null)
-                    {
-                        strip.Show();
-                        strip.BringToFront();
-                    }
+                    ShowStrip();
                 }
                 UpdateStripMenuText();
             }
             catch (Exception ex)
             {
                 WriteLog(statePath, "toggle strip failed: " + ex.Message);
+            }
+        }
+
+        private void ShowStrip()
+        {
+            EnsureStrip();
+            try { if (File.Exists(hiddenFlagPath)) File.Delete(hiddenFlagPath); } catch { }
+            if (strip != null)
+            {
+                strip.Show();
+                strip.EnforceTopMost();
+            }
+            UpdateStripMenuText();
+        }
+
+        private void EnsureShortcuts()
+        {
+            try
+            {
+                string exe = Application.ExecutablePath;
+                string arguments = "--state \"" + statePath + "\" --show";
+                string icon = exe + ",0";
+                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                string programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                if (!string.IsNullOrEmpty(desktop))
+                    WriteShortcut(Path.Combine(desktop, "DSH 余额与消耗.lnk"), exe, arguments, icon);
+                if (!string.IsNullOrEmpty(programs))
+                    WriteShortcut(Path.Combine(programs, "DSH 余额与消耗.lnk"), exe, arguments, icon);
+            }
+            catch (Exception ex)
+            {
+                WriteLog(statePath, "shortcut setup failed: " + ex.Message);
+            }
+        }
+
+        private void WriteShortcut(string path, string target, string arguments, string icon)
+        {
+            object shell = null;
+            object shortcut = null;
+            try
+            {
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                Type shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return;
+                shell = Activator.CreateInstance(shellType);
+                shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { path });
+                Type shortcutType = shortcut.GetType();
+                shortcutType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { target });
+                shortcutType.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] { arguments });
+                shortcutType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { stateDir });
+                shortcutType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { icon });
+                shortcutType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "重新打开 DSH 任务栏余额与消耗看板" });
+                shortcutType.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, shortcut, new object[] { 1 });
+                shortcutType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+            }
+            catch (Exception ex)
+            {
+                WriteLog(statePath, "shortcut write failed: " + ex.Message);
+            }
+            finally
+            {
+                try { if (shortcut != null) Marshal.FinalReleaseComObject(shortcut); } catch { }
+                try { if (shell != null) Marshal.FinalReleaseComObject(shell); } catch { }
             }
         }
 
@@ -182,32 +256,56 @@ namespace DshTrayMeter
 
         private void OnNotifyMouseClick(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left) ToggleDashboard();
+            if (e.Button != MouseButtons.Left) return;
+            bool stripVisible = strip != null && !strip.IsDisposed && strip.Visible;
+            if (stripVisible) ToggleDashboard();
+            else ShowEverything();
         }
 
         internal void ToggleDashboard()
         {
             try
             {
-                if (dashboard == null || dashboard.IsDisposed) dashboard = new DashboardForm(this);
-                if (dashboard.Visible)
+                if (dashboard != null && !dashboard.IsDisposed && dashboard.Visible)
                 {
                     dashboard.Hide();
                     return;
                 }
-                dashboard.PositionNearTray();
-                if (strip != null && !strip.IsDisposed && strip.Visible && dashboard.Bounds.IntersectsWith(strip.Bounds))
-                {
-                    Rectangle area = Screen.FromControl(strip).WorkingArea;
-                    int above = strip.Top - dashboard.Height - 8;
-                    if (above < area.Top) above = strip.Bottom + 8;
-                    dashboard.Location = new Point(dashboard.Left, above);
-                }
-                dashboard.Show();
+                ShowDashboard();
             }
             catch (Exception ex)
             {
                 WriteLog(statePath, "dashboard toggle failed: " + ex);
+            }
+        }
+
+        private void ShowDashboard()
+        {
+            if (dashboard == null || dashboard.IsDisposed) dashboard = new DashboardForm(this);
+            dashboard.PositionNearTray();
+            if (strip != null && !strip.IsDisposed && strip.Visible && dashboard.Bounds.IntersectsWith(strip.Bounds))
+            {
+                Rectangle area = Screen.FromControl(strip).WorkingArea;
+                int above = strip.Top - dashboard.Height - 8;
+                if (above < area.Top) above = strip.Bottom + 8;
+                dashboard.Location = new Point(dashboard.Left, above);
+            }
+            dashboard.Show();
+            dashboard.EnforceTopMost();
+        }
+
+        private void ShowEverything()
+        {
+            try
+            {
+                bool stripVisible = strip != null && !strip.IsDisposed && strip.Visible;
+                if (!stripVisible) ShowStrip();
+                else if (strip != null) strip.EnforceTopMost();
+                ShowDashboard();
+            }
+            catch (Exception ex)
+            {
+                WriteLog(statePath, "show everything failed: " + ex);
             }
         }
 
@@ -259,6 +357,18 @@ namespace DshTrayMeter
                 }
             }
             catch { }
+            try
+            {
+                if (File.Exists(showRequestPath))
+                {
+                    File.Delete(showRequestPath);
+                    ShowEverything();
+                }
+            }
+            catch (Exception ex)
+            {
+                WriteLog(statePath, "show request handling failed: " + ex.Message);
+            }
             LoadState(false);
             bool isOffline = lastReadUtc == DateTime.MinValue || (DateTime.UtcNow - lastReadUtc).TotalMilliseconds > 10000;
             if (isOffline != offline)

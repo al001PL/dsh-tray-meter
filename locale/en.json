@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Taskbar balance and usage",
-    "description": "Keeps a slim three-segment strip above the Windows taskbar showing the DeepSeek account balance, today's observed spend, and whether the current Beijing-time pricing period is peak or off-peak with the time remaining until it changes. Drag the strip to reposition it; click the strip or the notification-area icon for current-session tokens and estimated cost, or right-click to refresh, open usage details, or hide the strip."
+    "description": "Keeps a slim, draggable, always-on-top three-segment strip on or above the Windows taskbar showing the DeepSeek account balance, today's observed spend, and the current Beijing-time peak or off-peak period with a countdown. Click the strip or the notification-area icon for current-session tokens and estimated cost. After hiding it, double-click the Desktop or Start menu shortcut \"DSH 余额与消耗\" to restore the strip and details."
   }
 }

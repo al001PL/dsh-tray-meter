@@ -68,7 +68,6 @@ namespace DshTrayMeter
             topmostTimer.Tick += delegate
             {
                 if (!Visible || !IsHandleCreated) return;
-                EnsureOnScreen();
                 EnforceTopMost();
             };
             topmostTimer.Start();
@@ -106,6 +105,7 @@ namespace DshTrayMeter
             if (!Visible || !IsHandleCreated) return;
             try
             {
+                EnsureOnScreen();
                 // Re-assert membership at the top of the topmost band without activating
                 // or moving the strip. This puts it back above the taskbar and other
                 // always-on-top popups after they rebuild their z-order.

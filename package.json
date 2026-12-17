@@ -1,7 +1,7 @@
 {
   "name": "dsh-tray-meter",
-  "version": "1.0.0",
-  "description": "Windows taskbar strip for DeepSeek account balance, today's observed spend, and peak/off-peak period with countdown; includes tray icon and current-session token estimate.",
+  "version": "1.1.0",
+  "description": "Windows taskbar strip for DeepSeek account balance, today's observed spend, and peak/off-peak period with countdown; includes tray details and one-click desktop/Start-menu restore shortcuts.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -17,6 +17,7 @@
     "icon.svg",
     "bin/dsh-tray-meter.exe",
     "tray/*.cs",
+    "tray/*.ico",
     "tray/app.manifest",
     "docs",
     "README.md",
@@ -39,9 +40,6 @@
     "balance"
   ],
   "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/al001PL/dsh-tray-meter.git"
@@ -49,5 +47,8 @@
   "homepage": "https://github.com/al001PL/dsh-tray-meter#readme",
   "bugs": {
     "url": "https://github.com/al001PL/dsh-tray-meter/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
