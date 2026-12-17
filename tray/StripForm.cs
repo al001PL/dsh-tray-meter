@@ -38,6 +38,7 @@ namespace DshTrayMeter
 
         private bool pointerDown;
         private bool moved;
+        private bool topmostSuspended;
         private Point dragStartScreen;
         private Point formStart;
 
@@ -102,7 +103,7 @@ namespace DshTrayMeter
 
         public void EnforceTopMost()
         {
-            if (!Visible || !IsHandleCreated) return;
+            if (topmostSuspended || !Visible || !IsHandleCreated) return;
             try
             {
                 EnsureOnScreen();
@@ -113,6 +114,19 @@ namespace DshTrayMeter
                     SwpNoMove | SwpNoSize | SwpNoActivate | SwpNoOwnerZOrder | SwpShowWindow);
             }
             catch { }
+        }
+
+        public void SuspendTopMost()
+        {
+            topmostSuspended = true;
+            try { TopMost = false; } catch { }
+        }
+
+        public void ResumeTopMost()
+        {
+            topmostSuspended = false;
+            try { TopMost = true; } catch { }
+            EnforceTopMost();
         }
 
         protected override void OnResize(EventArgs e)

@@ -53,6 +53,7 @@ namespace DshTrayMeter
         private string lastIconKey = "";
         private bool offline;
         private bool disposed;
+        private bool menuSuspended;
 
         public TrayContext(string statePath, int parentPid)
         {
@@ -129,6 +130,24 @@ namespace DshTrayMeter
             menu.Items.Add(refreshItem);
             menu.Items.Add(usageItem);
             menu.Items.Add(stripItem);
+            menu.Opening += delegate { SuspendTopMostForMenu(); };
+            menu.Closed += delegate { ResumeTopMostAfterMenu(); };
+        }
+
+        private void SuspendTopMostForMenu()
+        {
+            if (menuSuspended) return;
+            menuSuspended = true;
+            try { if (strip != null && !strip.IsDisposed) strip.SuspendTopMost(); } catch { }
+            try { if (dashboard != null && !dashboard.IsDisposed) dashboard.SuspendTopMost(); } catch { }
+        }
+
+        private void ResumeTopMostAfterMenu()
+        {
+            if (!menuSuspended) return;
+            menuSuspended = false;
+            try { if (strip != null && !strip.IsDisposed) strip.ResumeTopMost(); } catch { }
+            try { if (dashboard != null && !dashboard.IsDisposed) dashboard.ResumeTopMost(); } catch { }
         }
 
         private void EnsureStrip()
@@ -250,8 +269,15 @@ namespace DshTrayMeter
 
         internal void ShowMenuAtCursor()
         {
-            try { menu.Show(new Point(Cursor.Position.X, Cursor.Position.Y)); }
-            catch (Exception ex) { WriteLog(statePath, "menu show failed: " + ex.Message); }
+            try
+            {
+                menu.Show(new Point(Cursor.Position.X, Cursor.Position.Y));
+            }
+            catch (Exception ex)
+            {
+                ResumeTopMostAfterMenu();
+                WriteLog(statePath, "menu show failed: " + ex.Message);
+            }
         }
 
         private void OnNotifyMouseClick(object sender, MouseEventArgs e)

@@ -1,4 +1,4 @@
-dsh-tray-meter 1.1.0 便携安装说明
+dsh-tray-meter 1.1.1 便携安装说明
 
 适用：Windows 10/11 x64 + DeepSeek Harness（当前声明范围 ^0.3.0-rc.2）。
 

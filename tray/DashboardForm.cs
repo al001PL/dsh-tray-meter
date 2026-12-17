@@ -37,6 +37,7 @@ namespace DshTrayMeter
         private Rectangle refreshRect;
         private Rectangle usageRect;
         private string hover = "";
+        private bool topmostSuspended;
 
         public DashboardForm(TrayContext owner)
         {
@@ -117,12 +118,25 @@ namespace DshTrayMeter
 
         public void EnforceTopMost()
         {
-            if (!Visible || !IsHandleCreated) return;
+            if (topmostSuspended || !Visible || !IsHandleCreated) return;
             try
             {
                 SetWindowPos(Handle, HwndTopMost, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040 | 0x0200);
             }
             catch { }
+        }
+
+        public void SuspendTopMost()
+        {
+            topmostSuspended = true;
+            try { TopMost = false; } catch { }
+        }
+
+        public void ResumeTopMost()
+        {
+            topmostSuspended = false;
+            try { TopMost = true; } catch { }
+            EnforceTopMost();
         }
 
         protected override void OnKeyDown(KeyEventArgs e)

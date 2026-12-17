@@ -1,6 +1,6 @@
 {
   "name": "dsh-tray-meter",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Windows taskbar strip for DeepSeek account balance, today's observed spend, and peak/off-peak period with countdown; includes tray details and one-click desktop/Start-menu restore shortcuts.",
   "type": "module",
   "main": "./index.js",
